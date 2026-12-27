@@ -3,7 +3,6 @@ set -euo pipefail
 [ "$(id -u)" -eq 0 ] || { echo "Run with sudo"; exit 1; }
 export KUBECONFIG=/etc/rancher/rke2/rke2.yaml PATH=$PATH:/var/lib/rancher/rke2/bin
 V=3.0.6
-DIR=/opt/elemental-plugin
 NS=cattle-ui-plugin-system
 
 # Elemental operator
@@ -19,20 +18,11 @@ spec:
 EOF
 done
 
-# UI files
-apt-get install -y unzip curl
-TMP=$(mktemp -d)
-curl -fL -o $TMP/ui.zip https://github.com/adrxp3/adrxp-setup/raw/main/elemental-$V.zip
-unzip -q $TMP/ui.zip -d $TMP
-mkdir -p $DIR/plugin
-cp -r $TMP/dist-pkg/elemental-$V/. $DIR/plugin/
-(cd $DIR && find plugin -type f > files.txt)
-
-# Web server and Rancher registration
+# UI web server, one pod per node
 kubectl apply -f - <<EOF
 apiVersion: apps/v1
-kind: Deployment
-metadata: {name: elemental-plugin, namespace: $NS}
+kind: DaemonSet
+metadata: {name: elemental-plugin-ds, namespace: $NS}
 spec:
   selector:
     matchLabels: {app: elemental-plugin}
@@ -40,15 +30,30 @@ spec:
     metadata:
       labels: {app: elemental-plugin}
     spec:
-      nodeName: $(hostname | tr A-Z a-z)
+      tolerations:
+      - operator: Exists
+      initContainers:
+      - name: fetch
+        image: alpine:3.22
+        command:
+        - sh
+        - -ec
+        - |
+          wget -O /tmp/ui.zip https://github.com/adrxp3/adrxp-setup/raw/main/elemental-$V.zip
+          unzip -q /tmp/ui.zip -d /tmp
+          mkdir -p /web/plugin
+          cp -r /tmp/dist-pkg/elemental-$V/. /web/plugin/
+          cd /web && find plugin -type f > files.txt
+        volumeMounts:
+        - {name: web, mountPath: /web}
       containers:
       - name: nginx
         image: nginx:alpine
         volumeMounts:
-        - {name: files, mountPath: /usr/share/nginx/html, readOnly: true}
+        - {name: web, mountPath: /usr/share/nginx/html}
       volumes:
-      - name: files
-        hostPath: {path: $DIR}
+      - name: web
+        emptyDir: {}
 ---
 apiVersion: v1
 kind: Service
@@ -57,7 +62,8 @@ spec:
   selector: {app: elemental-plugin}
   ports: [{port: 80}]
 EOF
-kubectl -n $NS rollout status deploy/elemental-plugin --timeout=600s
+kubectl -n $NS rollout status ds/elemental-plugin-ds --timeout=600s
+kubectl -n $NS delete deploy elemental-plugin --ignore-not-found
 
 kubectl apply -f - <<EOF
 apiVersion: catalog.cattle.io/v1
