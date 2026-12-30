@@ -1,0 +1,17 @@
+defaultNamespace: tinkerbell
+helm:
+  releaseName: tinkerbell
+  takeOwnership: true
+  values:
+    publicIP: 192.168.1.145
+    artifactsFileServer: http://192.168.1.145:7173
+    trustedProxies:
+      - 10.52.0.0/16
+    deployment:
+      envs:
+        smee:
+          dhcpMode: auto-proxy
+        tinkServer:
+          autoDiscoveryEnabled: true
+          autoDiscoveryAutoEnrollmentEnabled: true
+          autoEnrollmentEnabled: true
