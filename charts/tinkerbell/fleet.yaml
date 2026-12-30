@@ -4,7 +4,7 @@ helm:
   takeOwnership: true
   values:
     publicIP: 192.168.1.145
-    artifactsFileServer: http://192.168.1.145:7173
+    artifactsFileServer: http://192.168.1.147
     trustedProxies:
       - 10.52.0.0/16
     deployment:
@@ -15,3 +15,6 @@ helm:
           autoDiscoveryEnabled: true
           autoDiscoveryAutoEnrollmentEnabled: true
           autoEnrollmentEnabled: true
+    optional:
+      hookos:
+        enabled: false
