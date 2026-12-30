@@ -152,11 +152,11 @@ deployment:
   replicas: 1
   resources:
     limits:
-      cpu: 500m
-      memory: 128Mi
+      cpu: 
+      memory: 
     requests:
-      cpu: 500m
-      memory: 128Mi
+      cpu: 
+      memory: 
   selector: {}
   strategy:
     type: RollingUpdate
